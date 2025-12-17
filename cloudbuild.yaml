@@ -1,0 +1,57 @@
+# Cloud Build pipeline for building & deploying the redaktionsbot container to Cloud Run.
+# Usage:
+# gcloud builds submit --config cloudbuild.yaml \
+#   --substitutions=_REGION=europe-west3,_SERVICE=redaktionsbot,_ARTIFACT_REPO=redaktionsbots,_DB_SECRET=projects/$PROJECT_NUMBER/secrets/redaktionsbot-db,_WEBHOOK_SECRET=projects/$PROJECT_NUMBER/secrets/redaktionsbot-slack
+
+substitutions:
+  _REGION: "europe-west3"
+  _SERVICE: "redaktionsbot"
+  _ARTIFACT_REPO: "redaktionsbots"
+  _STATUS_LIMIT: "10"
+  _DB_SECRET: "projects/$PROJECT_NUMBER/secrets/redaktionsbot-db"
+  _WEBHOOK_SECRET: "projects/$PROJECT_NUMBER/secrets/redaktionsbot-slack"
+
+options:
+  substitutionOption: ALLOW_LOOSE
+
+steps:
+  # Lightweight sanity check: install deps and ensure the module compiles.
+  - id: "Test"
+    name: "python:3.12-slim"
+    entrypoint: "bash"
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir -r requirements.txt
+        python -m compileall main.py
+
+  - id: "Build image"
+    name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$COMMIT_SHA"
+      - "."
+
+  - id: "Push image"
+    name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$COMMIT_SHA"
+
+  - id: "Deploy to Cloud Run"
+    name: "gcr.io/cloud-builders/gcloud"
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud run deploy ${_SERVICE} \
+          --platform=managed \
+          --region=${_REGION} \
+          --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$COMMIT_SHA \
+          --no-allow-unauthenticated \
+          --set-env-vars STATUS_LIMIT=${_STATUS_LIMIT} \
+          --set-secrets DB_DSN=${_DB_SECRET}:latest,SLACK_WEBHOOK=${_WEBHOOK_SECRET}:latest
+
+images:
+  - "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPO}/${_SERVICE}:$COMMIT_SHA"
