@@ -133,3 +133,4 @@ gcloud scheduler jobs run redaktionsbot-once
 - Alerts in Cloud Monitoring anlegen (z. B. Fehlerquote & Scheduler-Fehlschläge).
 - Für weitere Bots lediglich Code + Secrets + Substitutions duplizieren; Cloud Build und README bleiben identisch.
 # redaktionsbot
+# redaktionsbot
