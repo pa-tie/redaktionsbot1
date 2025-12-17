@@ -134,3 +134,4 @@ gcloud scheduler jobs run redaktionsbot-once
 - Für weitere Bots lediglich Code + Secrets + Substitutions duplizieren; Cloud Build und README bleiben identisch.
 # redaktionsbot
 # redaktionsbot
+# redaktionsbot1
